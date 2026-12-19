@@ -145,10 +145,11 @@ function shareMessage() {
   return `In the name of Allah, the Most Gracious, the Most Merciful.\nYou are cordially invited to the Chilla & Naming Ceremony of Shaik Aahil Zayn (Blessed Parents: Shaik Suhail & Anjum).\nFriday, 25 December 2026 · 12:00 PM\n${ADDRESS}\n${page}`;
 }
 
-let blessings = Number(localStorage.getItem(BLESS_KEY) || 0);
-blessCount.textContent = String(blessings);
+let blessings = 0;
+blessCount.textContent = "…";
 let holding = null;
 let lastHitAt = 0;
+let isSyncingHit = false;
 
 function renderBlessings(value) {
   blessings = value;
@@ -161,17 +162,24 @@ async function fetchBlessings() {
     const res = await fetch(`${BLESS_API_BASE}/get/${BLESS_NAMESPACE}/${BLESS_NAME}`, {
       cache: "no-store",
     });
+    if (res.status === 404) {
+      renderBlessings(0);
+      return;
+    }
     if (!res.ok) return;
     const data = await res.json();
-    if (typeof data.value === "number" && data.value > blessings) {
+    if (typeof data.value === "number" && !isSyncingHit) {
       renderBlessings(data.value);
     }
   } catch {
-    // Keep last known count if offline
+    if (blessCount.textContent === "…") {
+      renderBlessings(Number(localStorage.getItem(BLESS_KEY) || 0));
+    }
   }
 }
 
 async function sendBlessingHit() {
+  isSyncingHit = true;
   try {
     const res = await fetch(`${BLESS_API_BASE}/hit/${BLESS_NAMESPACE}/${BLESS_NAME}`, {
       cache: "no-store",
@@ -179,10 +187,12 @@ async function sendBlessingHit() {
     if (!res.ok) return;
     const data = await res.json();
     if (typeof data.value === "number") {
-      renderBlessings(Math.max(blessings, data.value));
+      renderBlessings(data.value);
     }
   } catch {
     // Optimistic local count already updated
+  } finally {
+    isSyncingHit = false;
   }
 }
 
