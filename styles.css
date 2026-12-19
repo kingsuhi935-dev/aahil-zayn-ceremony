@@ -729,14 +729,14 @@ blockquote {
 }
 .author-mark {
   position: absolute;
-  left: 0.85rem;
-  bottom: 0.65rem;
+  left: 1rem;
+  bottom: 0.85rem;
   font-family: var(--caps);
-  font-size: 0.55rem;
+  font-size: 0.68rem;
   letter-spacing: 0.14em;
   text-transform: lowercase;
   color: var(--muted);
-  opacity: 0.35;
+  opacity: 0.72;
   user-select: none;
 }
 .footer p { margin: 0.2rem 0; }
@@ -818,6 +818,10 @@ body.is-gated .dots { display: none; }
     justify-content: space-between;
   }
   .footer { padding-bottom: 5.8rem; }
+  .author-mark {
+    bottom: 4.35rem;
+    left: 0.9rem;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
