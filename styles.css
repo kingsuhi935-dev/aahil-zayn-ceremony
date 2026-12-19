@@ -506,17 +506,18 @@ section h2 {
   background: var(--wine-soft);
   color: #fff;
 }
-.music-next {
+.music-title {
+  padding: 0 0.85rem 0 0.65rem;
   border-left: 1px solid rgba(240, 226, 192, 0.22);
-  border-radius: 0 999px 999px 0;
-  color: rgba(240, 226, 192, 0.88);
+  color: rgba(240, 226, 192, 0.9);
+  font-family: var(--caps);
+  font-size: 0.6rem;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  white-space: nowrap;
 }
-.music-next:hover, .music-btn:hover {
+.music-btn:hover {
   background: rgba(196, 162, 101, 0.18);
-}
-.music-switch {
-  font-size: 0.8rem;
-  line-height: 1;
 }
 .music-bars {
   display: inline-flex;

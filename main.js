@@ -18,64 +18,41 @@ const toast = document.getElementById("toast");
 const whatsapp = document.getElementById("whatsapp");
 const musicToggle = document.getElementById("musicToggle");
 const musicLabel = document.getElementById("musicLabel");
-const musicNext = document.getElementById("musicNext");
-const trackNameEl = document.getElementById("trackName");
 
 let audioCtx = null;
 let masterGain = null;
 let musicTimer = null;
 let isMusicPlaying = false;
-let currentTrackIndex = 0;
 
-// Gentle, halal-friendly Islamic nasheed instrumental melodies (frequencies in Hz, duration in sec)
-const NASHEED_TRACKS = [
-  {
-    name: "Tala'al Badru",
-    notes: [
-      [293.66, 0.55], [329.63, 0.55], [369.99, 0.8], [369.99, 0.55],
-      [392.00, 0.55], [369.99, 0.55], [329.63, 1.0],
-      [329.63, 0.55], [369.99, 0.55], [392.00, 0.8], [392.00, 0.55],
-      [440.00, 0.55], [392.00, 0.55], [369.99, 1.0],
-      [440.00, 0.55], [493.88, 0.55], [440.00, 0.55], [392.00, 0.55],
-      [369.99, 0.8], [329.63, 0.6], [293.66, 1.4],
-    ],
-  },
-  {
-    name: "Ya Nabi Salam",
-    notes: [
-      [261.63, 0.6], [293.66, 0.6], [311.13, 0.9], [349.23, 0.6],
-      [311.13, 0.6], [293.66, 0.6], [261.63, 1.1],
-      [392.00, 0.6], [349.23, 0.6], [311.13, 0.9], [349.23, 0.6],
-      [311.13, 0.6], [293.66, 0.6], [261.63, 1.3],
-    ],
-  },
-  {
-    name: "SubhanAllah Lullaby",
-    notes: [
-      [293.66, 0.8], [311.13, 0.6], [369.99, 0.8], [392.00, 1.1],
-      [369.99, 0.6], [311.13, 0.8], [293.66, 1.3],
-      [392.00, 0.8], [440.00, 0.6], [466.16, 0.8], [440.00, 0.8],
-      [392.00, 0.6], [369.99, 0.8], [311.13, 0.8], [293.66, 1.5],
-    ],
-  },
+// Chubina (East Duo) inspired motif in E minor (~97 BPM, Em - C - D - Bm)
+const CHUBINA_MELODY = [
+  // Phrase 1 (Em -> C): E4 - B4 - A4 - G4 - A4 - G4 - F#4 - E4
+  [329.63, 0.62, 164.81], [493.88, 0.62, 0], [440.00, 0.31, 0], [392.00, 0.31, 0],
+  [440.00, 0.46, 130.81], [392.00, 0.31, 0], [369.99, 0.46, 0], [329.63, 0.93, 0],
+  // Phrase 2 (D -> Bm): B4 - D5 - C5 - B4 - C5 - B4 - A4 - G4
+  [493.88, 0.62, 146.83], [587.33, 0.62, 0], [523.25, 0.31, 0], [493.88, 0.31, 0],
+  [523.25, 0.46, 123.47], [493.88, 0.31, 0], [440.00, 0.46, 0], [392.00, 0.93, 0],
+  // Phrase 3 (Em -> C -> D -> Em): E4 - G4 - F#4 - E4 - D4 - E4
+  [329.63, 0.46, 164.81], [392.00, 0.46, 0], [369.99, 0.62, 130.81], [329.63, 0.62, 0],
+  [293.66, 0.62, 146.83], [329.63, 1.24, 164.81],
 ];
 
-function playSoftNote(freq, startTime, duration) {
+function playSoftNote(freq, startTime, duration, bassFreq = 0) {
   if (!audioCtx || !masterGain) return;
   const osc = audioCtx.createOscillator();
   const harmonic = audioCtx.createOscillator();
   const noteGain = audioCtx.createGain();
   const harmGain = audioCtx.createGain();
 
-  osc.type = "sine";
+  osc.type = "triangle";
   osc.frequency.setValueAtTime(freq, startTime);
-  harmonic.type = "triangle";
-  harmonic.frequency.setValueAtTime(freq * 1.5, startTime);
+  harmonic.type = "sine";
+  harmonic.frequency.setValueAtTime(freq * 2, startTime);
 
-  harmGain.gain.setValueAtTime(0.06, startTime);
+  harmGain.gain.setValueAtTime(0.08, startTime);
 
   noteGain.gain.setValueAtTime(0.0001, startTime);
-  noteGain.gain.linearRampToValueAtTime(0.16, startTime + 0.06);
+  noteGain.gain.linearRampToValueAtTime(0.15, startTime + 0.05);
   noteGain.gain.exponentialRampToValueAtTime(0.001, startTime + duration * 1.15);
 
   osc.connect(noteGain);
@@ -87,29 +64,41 @@ function playSoftNote(freq, startTime, duration) {
   harmonic.start(startTime);
   osc.stop(startTime + duration * 1.2);
   harmonic.stop(startTime + duration * 1.2);
+
+  if (bassFreq > 0) {
+    const bass = audioCtx.createOscillator();
+    const bassGain = audioCtx.createGain();
+    bass.type = "sine";
+    bass.frequency.setValueAtTime(bassFreq, startTime);
+    bassGain.gain.setValueAtTime(0.0001, startTime);
+    bassGain.gain.linearRampToValueAtTime(0.12, startTime + 0.12);
+    bassGain.gain.exponentialRampToValueAtTime(0.001, startTime + 1.8);
+    bass.connect(bassGain);
+    bassGain.connect(masterGain);
+    bass.start(startTime);
+    bass.stop(startTime + 1.85);
+  }
 }
 
-function scheduleNasheedLoop() {
+function scheduleTrackLoop() {
   if (!isMusicPlaying || !audioCtx) return;
-  const track = NASHEED_TRACKS[currentTrackIndex];
   let cursor = audioCtx.currentTime + 0.05;
   let total = 0;
-  track.notes.forEach(([freq, dur]) => {
-    playSoftNote(freq, cursor, dur);
+  CHUBINA_MELODY.forEach(([freq, dur, bass]) => {
+    playSoftNote(freq, cursor, dur, bass);
     cursor += dur;
     total += dur;
   });
-  musicTimer = window.setTimeout(scheduleNasheedLoop, total * 1000);
+  musicTimer = window.setTimeout(scheduleTrackLoop, total * 1000);
 }
 
 function setMusicState(playing) {
   isMusicPlaying = playing;
   musicToggle.setAttribute("aria-pressed", String(playing));
   musicLabel.textContent = playing ? "Pause" : "Play";
-  trackNameEl.textContent = NASHEED_TRACKS[currentTrackIndex].name;
 }
 
-function startNasheed() {
+function startMusic() {
   const Ctx = window.AudioContext || window.webkitAudioContext;
   if (!Ctx) return;
   if (!audioCtx) {
@@ -123,30 +112,19 @@ function startNasheed() {
   }
   if (isMusicPlaying) return;
   setMusicState(true);
-  scheduleNasheedLoop();
+  scheduleTrackLoop();
 }
 
-function stopNasheed() {
+function stopMusic() {
   window.clearTimeout(musicTimer);
   setMusicState(false);
 }
 
-function toggleNasheed() {
+function toggleMusic() {
   if (isMusicPlaying) {
-    stopNasheed();
+    stopMusic();
   } else {
-    startNasheed();
-  }
-}
-
-function nextTrack() {
-  currentTrackIndex = (currentTrackIndex + 1) % NASHEED_TRACKS.length;
-  trackNameEl.textContent = NASHEED_TRACKS[currentTrackIndex].name;
-  if (isMusicPlaying) {
-    window.clearTimeout(musicTimer);
-    scheduleNasheedLoop();
-  } else {
-    startNasheed();
+    startMusic();
   }
 }
 
@@ -164,7 +142,7 @@ function scatterDust() {
 function openSeal() {
   sealStage.hidden = true;
   scrollCard.hidden = false;
-  startNasheed();
+  startMusic();
 }
 
 function enterInvitation() {
@@ -289,8 +267,7 @@ function addBlessing() {
 
 seal.addEventListener("click", openSeal);
 enterBtn.addEventListener("click", enterInvitation);
-musicToggle.addEventListener("click", toggleNasheed);
-musicNext.addEventListener("click", nextTrack);
+musicToggle.addEventListener("click", toggleMusic);
 
 document.querySelectorAll("[data-scroll]").forEach((button) => {
   button.addEventListener("click", () => {
