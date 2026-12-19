@@ -16,81 +16,11 @@ const heart = document.getElementById("heart");
 const blessCount = document.getElementById("blessCount");
 const toast = document.getElementById("toast");
 const whatsapp = document.getElementById("whatsapp");
+const bgMusic = document.getElementById("bgMusic");
 const musicToggle = document.getElementById("musicToggle");
 const musicLabel = document.getElementById("musicLabel");
 
-let audioCtx = null;
-let masterGain = null;
-let musicTimer = null;
 let isMusicPlaying = false;
-
-// Chubina (East Duo) inspired motif in E minor (~97 BPM, Em - C - D - Bm)
-const CHUBINA_MELODY = [
-  // Phrase 1 (Em -> C): E4 - B4 - A4 - G4 - A4 - G4 - F#4 - E4
-  [329.63, 0.62, 164.81], [493.88, 0.62, 0], [440.00, 0.31, 0], [392.00, 0.31, 0],
-  [440.00, 0.46, 130.81], [392.00, 0.31, 0], [369.99, 0.46, 0], [329.63, 0.93, 0],
-  // Phrase 2 (D -> Bm): B4 - D5 - C5 - B4 - C5 - B4 - A4 - G4
-  [493.88, 0.62, 146.83], [587.33, 0.62, 0], [523.25, 0.31, 0], [493.88, 0.31, 0],
-  [523.25, 0.46, 123.47], [493.88, 0.31, 0], [440.00, 0.46, 0], [392.00, 0.93, 0],
-  // Phrase 3 (Em -> C -> D -> Em): E4 - G4 - F#4 - E4 - D4 - E4
-  [329.63, 0.46, 164.81], [392.00, 0.46, 0], [369.99, 0.62, 130.81], [329.63, 0.62, 0],
-  [293.66, 0.62, 146.83], [329.63, 1.24, 164.81],
-];
-
-function playSoftNote(freq, startTime, duration, bassFreq = 0) {
-  if (!audioCtx || !masterGain) return;
-  const osc = audioCtx.createOscillator();
-  const harmonic = audioCtx.createOscillator();
-  const noteGain = audioCtx.createGain();
-  const harmGain = audioCtx.createGain();
-
-  osc.type = "triangle";
-  osc.frequency.setValueAtTime(freq, startTime);
-  harmonic.type = "sine";
-  harmonic.frequency.setValueAtTime(freq * 2, startTime);
-
-  harmGain.gain.setValueAtTime(0.08, startTime);
-
-  noteGain.gain.setValueAtTime(0.0001, startTime);
-  noteGain.gain.linearRampToValueAtTime(0.15, startTime + 0.05);
-  noteGain.gain.exponentialRampToValueAtTime(0.001, startTime + duration * 1.15);
-
-  osc.connect(noteGain);
-  harmonic.connect(harmGain);
-  harmGain.connect(noteGain);
-  noteGain.connect(masterGain);
-
-  osc.start(startTime);
-  harmonic.start(startTime);
-  osc.stop(startTime + duration * 1.2);
-  harmonic.stop(startTime + duration * 1.2);
-
-  if (bassFreq > 0) {
-    const bass = audioCtx.createOscillator();
-    const bassGain = audioCtx.createGain();
-    bass.type = "sine";
-    bass.frequency.setValueAtTime(bassFreq, startTime);
-    bassGain.gain.setValueAtTime(0.0001, startTime);
-    bassGain.gain.linearRampToValueAtTime(0.12, startTime + 0.12);
-    bassGain.gain.exponentialRampToValueAtTime(0.001, startTime + 1.8);
-    bass.connect(bassGain);
-    bassGain.connect(masterGain);
-    bass.start(startTime);
-    bass.stop(startTime + 1.85);
-  }
-}
-
-function scheduleTrackLoop() {
-  if (!isMusicPlaying || !audioCtx) return;
-  let cursor = audioCtx.currentTime + 0.05;
-  let total = 0;
-  CHUBINA_MELODY.forEach(([freq, dur, bass]) => {
-    playSoftNote(freq, cursor, dur, bass);
-    cursor += dur;
-    total += dur;
-  });
-  musicTimer = window.setTimeout(scheduleTrackLoop, total * 1000);
-}
 
 function setMusicState(playing) {
   isMusicPlaying = playing;
@@ -99,24 +29,19 @@ function setMusicState(playing) {
 }
 
 function startMusic() {
-  const Ctx = window.AudioContext || window.webkitAudioContext;
-  if (!Ctx) return;
-  if (!audioCtx) {
-    audioCtx = new Ctx();
-    masterGain = audioCtx.createGain();
-    masterGain.gain.value = 0.35;
-    masterGain.connect(audioCtx.destination);
+  if (!bgMusic) return;
+  bgMusic.volume = 0.7;
+  const playPromise = bgMusic.play();
+  if (playPromise && typeof playPromise.then === "function") {
+    playPromise.then(() => setMusicState(true)).catch(() => setMusicState(false));
+  } else {
+    setMusicState(true);
   }
-  if (audioCtx.state === "suspended") {
-    audioCtx.resume();
-  }
-  if (isMusicPlaying) return;
-  setMusicState(true);
-  scheduleTrackLoop();
 }
 
 function stopMusic() {
-  window.clearTimeout(musicTimer);
+  if (!bgMusic) return;
+  bgMusic.pause();
   setMusicState(false);
 }
 
@@ -126,6 +51,11 @@ function toggleMusic() {
   } else {
     startMusic();
   }
+}
+
+if (bgMusic) {
+  bgMusic.addEventListener("play", () => setMusicState(true));
+  bgMusic.addEventListener("pause", () => setMusicState(false));
 }
 
 function scatterDust() {
