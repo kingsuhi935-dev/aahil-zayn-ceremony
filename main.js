@@ -1,6 +1,9 @@
 const CEREMONY = new Date("2026-12-25T12:00:00+05:30");
 const ADDRESS = "Royal Function Hall, Kranti Nagar, Raitunagar, Nandyal, Andhra Pradesh 518502";
 const BLESS_KEY = "aahil-zayn-blessings";
+const BLESS_API_BASE = "https://abacus.jasoncameron.dev";
+const BLESS_NAMESPACE = "shaik-aahil-zayn-ceremony.vercel.app";
+const BLESS_NAME = "blessings";
 
 const gate = document.getElementById("gate");
 const seal = document.getElementById("seal");
@@ -237,11 +240,51 @@ function shareMessage() {
 let blessings = Number(localStorage.getItem(BLESS_KEY) || 0);
 blessCount.textContent = String(blessings);
 let holding = null;
+let lastHitAt = 0;
 
-function addBlessing() {
-  blessings += 1;
+function renderBlessings(value) {
+  blessings = value;
   blessCount.textContent = String(blessings);
   localStorage.setItem(BLESS_KEY, String(blessings));
+}
+
+async function fetchBlessings() {
+  try {
+    const res = await fetch(`${BLESS_API_BASE}/get/${BLESS_NAMESPACE}/${BLESS_NAME}`, {
+      cache: "no-store",
+    });
+    if (!res.ok) return;
+    const data = await res.json();
+    if (typeof data.value === "number" && data.value > blessings) {
+      renderBlessings(data.value);
+    }
+  } catch {
+    // Keep last known count if offline
+  }
+}
+
+async function sendBlessingHit() {
+  try {
+    const res = await fetch(`${BLESS_API_BASE}/hit/${BLESS_NAMESPACE}/${BLESS_NAME}`, {
+      cache: "no-store",
+    });
+    if (!res.ok) return;
+    const data = await res.json();
+    if (typeof data.value === "number") {
+      renderBlessings(Math.max(blessings, data.value));
+    }
+  } catch {
+    // Optimistic local count already updated
+  }
+}
+
+function addBlessing() {
+  renderBlessings(blessings + 1);
+  const now = Date.now();
+  if (now - lastHitAt >= 400) {
+    lastHitAt = now;
+    sendBlessingHit();
+  }
 }
 
 seal.addEventListener("click", openSeal);
@@ -284,7 +327,7 @@ heart.addEventListener("pointerdown", (event) => {
   heart.classList.add("is-holding");
   heart.setPointerCapture(event.pointerId);
   addBlessing();
-  holding = window.setInterval(addBlessing, 280);
+  holding = window.setInterval(addBlessing, 450);
 });
 function releaseHeart() {
   heart.classList.remove("is-holding");
@@ -296,3 +339,7 @@ heart.addEventListener("pointercancel", releaseHeart);
 scatterDust();
 tick();
 window.setInterval(tick, 1000);
+fetchBlessings();
+window.setInterval(() => {
+  if (!document.hidden) fetchBlessings();
+}, 5000);
