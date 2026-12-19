@@ -721,10 +721,23 @@ blockquote {
 }
 
 .footer {
+  position: relative;
   padding: 2rem 1rem 5rem;
   text-align: center;
   color: var(--muted);
   background: var(--ivory-deep);
+}
+.author-mark {
+  position: absolute;
+  left: 0.85rem;
+  bottom: 0.65rem;
+  font-family: var(--caps);
+  font-size: 0.55rem;
+  letter-spacing: 0.14em;
+  text-transform: lowercase;
+  color: var(--muted);
+  opacity: 0.35;
+  user-select: none;
 }
 .footer p { margin: 0.2rem 0; }
 .footer p:first-child {
